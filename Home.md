@@ -45,17 +45,20 @@
 
 <p>To make use of the Update Site, download the file from OpenNTF, extract it, and then extract the <code>UpdateSite.zip</code> file contained therein. You should end up with a folder like this:</p>
 
-<p><img src="domino-update-site.png" width="279" height="204" /></p>
+<!--<p><img src="domino-update-site.png" width="279" height="204" /></p>-->
+<p>![](domino-update-site.png)</p>
 
 <p>In Eclipse, go to the preferences ("Window" &rarr; "Preferences" on Windows or "Eclipse" &rarr; "Preferences" on a Mac), then go to "Plug-in Development" &rarr; "Target Platform":</p>
 
-<p><img src="target-platform.png" width="630" height="596" /></p>
+<!--<p><img src="target-platform.png" width="630" height="596" /></p>-->
+<p>![](target-platform.png)</p>
 
 <p>Edit the existing platform and, in the "Locations" tab of the ensuing dialog, click "Add..." &rarr; "Directory" &rarr; "Next", browse to that extracted UpdateSite folder, and click "Next" to verify that it finds a bunch of plugins, and then "Finish". Now, you'll be able to reference XPages platform plugins in your projects.</p>
 
 <p>At this point, Eclipse is set up for the essentials, but it may still be a good idea to set up an appropriate JVM for Domino development to make sure you have a consistent baseline and to avoid problems where newer Java releases added classes methods not avilable in Java 6. Fortunately, on Windows (and Linux?), a Notes installation comes with a JVM that does the job nicely. To add it, go back to preferences, then "Java" &rarr; "Installed JREs" &rarr; "Add...". Choose "Standard VM" &rarr; "Next", browse to the "jvm" folder in your Notes (or Domino) installation directory, name it something appropriate, and then click Finish:</p>
 
-<p><img src="jvm.png" width="676" height="597" /></p>
+<!--<p><img src="jvm.png" width="676" height="597" /></p>-->
+<p>![](jvm.png)</p>
 
 <p>Now that Eclipse is set up, the next step will be to break ground on making an actual XPages plugin.</p>
 
