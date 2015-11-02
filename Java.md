@@ -37,7 +37,9 @@
 
 <p>Before you dive into OSGi development, you'll need a proper development environment, and that usually means Eclipse. Domino Designer, being Eclipse-based, can technically do the job (and has the advantage of some of the setup being done), but it's so out-of-date at this point that it's not worth it. Newer Eclipse versions have improved noticeably, so it's best to grab a recent version. Currently, that means <a href="https://eclipse.org/mars/">Mars</a>, or Eclipse 4.5.1.</p>
 
-<p>To begin with, head to the <a href="https://eclipse.org/downloads/">Eclipse download page</a> and download the "Eclipse IDE for Java EE Developers" for your platform. They've recently added an Installer at the top of the page, and that works as well, but adds some new wrinkles that haven't made it into common knowledge yet. For now, you may want to stick with the "...or download an Eclipse Package" section.</p>
+<p>Before Eclipse, you'll need to install Java if you haven't already. To do that, go to <a href="http://www.oracle.com/technetwork/java/javase/downloads/index.html">Oracle's site</a> and download the latest release for your platform. Once you install it and find out how many devices run Java, you can move on to installing Eclipse.</p>
+
+<p>Head to the <a href="https://eclipse.org/downloads/">Eclipse download page</a> and download the "Eclipse IDE for Java EE Developers" for your platform. They've recently added an Installer at the top of the page, and that works as well, but adds some new wrinkles that haven't made it into common knowledge yet. For now, you may want to stick with the "...or download an Eclipse Package" section. The "bitness" (32 or 64) doesn't matter too much - you should generally match the bitness of your OS.</p>
 
 <p>Once you have Eclipse installed and running ("installation" generally involves dragging the extracted ZIP file content somewhere), the next step is to teach Eclipse about the XPages artifacts. If you're running on Windows and have a local Domino server, the <a href="http://www.openntf.org/main.nsf/project.xsp?r=project/XPages%20SDK%20for%20Eclipse%20RCP">XPages SDK</a> may be your friend, though it hasn't been fully tested for Mars. If you are running on a non-Windows OS or otherwise don't want to go the full SDK route, there's a simpler route that lacks the automation and debugger integration.</p>
 
@@ -59,9 +61,39 @@
 
 <p>Now that Eclipse is set up, the next step will be to break ground on making an actual XPages plugin.</p>
 
-## First XSP Library
+## That Java Thing, Part 4: Starting An XSP Library
 
-- Init a local Git repository, because why not?
+<p>To make a basic XPages library, we'll need to create the trio of OSGi projects: the plugin, the feature, and the update site. For a long time, the <a href="http://www.openntf.org/main.nsf/project.xsp?r=project/XSP%20Starter%20Kit">XSP Starter Kit</a> has been a great go-to starting point for this sort of thing. It definitely covers almost all of the potential ground, but it can be a bit overkill when you just want to put some classes in a shared place. So, for this exercise, we'll start from scratch.</p>
+
+<p>But before we do that, we should create a Git first. This isn't required, but it's a good idea, and Git repositories are so "cheap", technically, that there's no reason not to. There are a number of ways to do it - you can create and manage them via the command line, via a dedicated tool like <a href="https://www.sourcetreeapp.com">SourceTree</a>, or via the embedded Git client in Eclipse. We'll do the latter here.</p>
+
+<p>To work with Git repositories, first add the Git Repositories view to your Eclipse workspace by going to Windows &rarr; Show View &rarr; Other...:</p>
+
+<p><img src="notes/java-thing/show-view.png" width="317" height="444" /></p>
+
+<p>Once you add it, you can click on "Create a new local Git repository" in the pane - I suggest creating a folder beneath the "git" folder in your home directory, for organizational purposes:</p>
+
+<p><img src="notes/java-thing/create-repo.png" width="528" height="387" /></p>
+
+<p>Now, on to creating an actual project. To do that, go to File &rarr; New &rarr; Project... and find "Plug-in Project" inside "Plug-in Development":</p>
+
+<p><img src="notes/java-thing/new-project-1.png" width="540" height="511" /></p>
+
+<p>In the form that shows up after you hit Next, fill in some project details:
+
+<ul>
+	<li>Set the project name to "com.example.xsp.plugin"</li>
+    <li>Override the location with a folder inside the Git repository you created earlier (make sure to include the plugin name in the path, rather than using the top level of the Git repo)</li>
+    <li>Change the source folder to "src/main/java" and output folder to "target/classes". These are nods towards Maven that aren't strictly required, but are a "may as well" thing.</li>
+    <li>Set the target platform to "an OSGi framework" &rarr; "Equinox"</li>
+</ul>
+
+<p><img src="notes/java-thing/new-project-2.png" width="534" height="652" /></p>
+
+<p>On the next page, the only change needed is to set the Execution Environment to "JavaSE-1.6" (at least until Domino gets a newer JVM):</p>
+
+<p><img src="notes/java-thing/new-project-3.png" width="531" height="652" /></p>
+
 - Plugin, feature, update site
 - XSP Starter Kit
 - Plugin - com.example.xsp.plugin
