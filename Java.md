@@ -2,7 +2,7 @@
 
 <p>Java has been a bugbear for the Domino community for a long time. Though Notes and Domino have presented a top-to-bottom (mostly) Java environment for years, the monumental inertia of the corporate development community, the platform's tortured history of insufficiently-fleshed-out Java hooks, and IBM's "pay no attention to that man behind the curtain" pitch with regard to the language created an environment where Java is often something for "other developers".</p>
 
-<p>XPages represented a tremendous leap forward for development on the platform, ditching the completely-unique bizarre forms-based web-dev experience in favor of something much closer to modern web development. At the time, the unstructured, SSJS-heavy façade presented by Designer made a sort of sense: the switch to XPages was already a huge change for Domino developers, and making XPage development look sort of like classic Notes/Domino development was a spoonful of sugar with the medicine.</p>
+<p>XPages represented a tremendous leap forward for development on the platform, ditching the completely-unique bizarre forms-based web-dev experience in favor of something much closer to modern web development. At the time, the unstructured, SSJS-heavy fa&ccedil;ade presented by Designer made a sort of sense: the switch to XPages was already a huge change for Domino developers, and making XPage development look sort of like classic Notes/Domino development was a spoonful of sugar with the medicine.</p>
 
 <p>But the critical flaw of XPages development has never been fixed: there's no smooth path from "hello, world" to a well-structured complex application. SSJS, as implemented in XPages, is unsuitable to the task, while Designer's presentation of the Java layer ranges from "non-obvious" to "hostile". Still, IBM did a good job of presenting the <a href="http://www.wissel.net/blog/d6plinks/SHWL-8HHABV">next major tier</a> for XPages developers: writing Java first in the NSF and then in OSGi plugins. The problem has always been in figuring out how to get there.</p>
 
@@ -16,7 +16,7 @@
 
 ## That Java Thing, Part 2: Intro to OSGi
 
-<p>OSGi once stood for "Open Services Gateway initiative", but that name slid from "impossibly vague" to "entirely obsolete" rather quickly. For our needs, OSGi is a mechanism for bringing sanity to the "big pile of Jars" that you might otherwise have in a large Java system. It provides a standardized way to describe the name of a library, its version, its dependencies, its capabilities, and its interactions with other libraries.</p>
+<p>OSGi once stood for "Open Services Gateway initiative", but that name slid from "impossibly vague" to "entirely obsolete" rather quickly. For our needs, OSGi is a mechanism for bringing sanity to the "big pile of Jars" that you might otherwise have in a large Java system. It provides a standardized way to describe the name of a library, its version, its dependencies, its capabilities, and its interactions with other libraries. In this way, rather than just "commons-io-2.1.jar", you can conceptually deal with "I require org.apache.commons.io, version 2.0 or above" and the environment can suss out what that means based on what is installed.</p>
 
 <p>As Domino developers, we care about a subset of the OSGi concepts, primarily those related to creating and loading plugins. There is a handful of vital terms involved, some of which I've already been tossing around:</p>
 
@@ -28,22 +28,22 @@
     <li><b>Update Site</b>: Update sites are to features what features are to plugins: a way to organize these features into a collection, either to install them all at once or to provide a pool of available software to install. Eclipse-the-IDE uses them extensively for the latter case. As Domino developers, we primarily use them to distribute libraries and install them into the server's Update Site NSF.</li>
     <li><b>Target Platform</b>: A target platform refers to the set of plugins available in a given environment, which is used to determine whether a given plugin has the dependencies it will need to run. In our case, the target platform is usually the XPages runtime environment, containing OSGi base plugins, Java servlet support plugins, and the XPages runtime plugins themselves (among others). Plugin development environments use these heavily.</li>
     <li><b>Extension Point</b>: An extension point is a way for a plugin to either declare that it can either provide or consume a given service. For example, you might have a plugin that says "I can make use of any plugin that provides a color" and then another that says "I can provide the color blue". By using extension points, the first plugin can find the other, even though it may have been developed entirely independently.</li>
-    <li><b>Java EE</b>: Java Enterprise Edition (sometimes written J2EE thanks to Java's weird relationship with versions) is basically the standard "web server stuff" for Domino (though it covers other aspects). XPages is <em>sort of</em> like a Java EE environment, but the experience is distinct. Notably, a Java EE server is a general platform on which other web-dev toolkits - JSP, JSF, Vaadin, JAX-RS, and so forth - can run.</li>
+    <li><b>Java EE</b>: Java Enterprise Edition (sometimes written J2EE thanks to Java's weird relationship with versions) is basically the standard "web server stuff" for Domino (though it covers other aspects). XPages is <em>sort of</em> like a Java EE environment, but the experience is distinct. Notably, a Java EE server is a general platform on which other web-dev toolkits - JSP, JSF, Vaadin, JAX-RS, and so forth - can run. Java EE isn't inherently related to OSGi, but the two eventually bleed into each other with Domino and WebSphere.</li>
 </ul>
 
-<p>With some of the basic terms in line, next I will move on to setting up an Eclipse environment to start development.</p>
+<p>OSGi in general goes beyond that, and some other aspects may be useful down the line (such as interacting with the OSGi console), but for now it's enough to think of it as a set of decorations for your projects. With some of the basic terms in line, next I will move on to setting up an Eclipse environment to start development.</p>
 
 ## That Java Thing, Part 3: Eclipse Prep
 
-<p>Before you dive into OSGi development, you'll need a proper development environment, and that usually means Eclipse. Domino Designer, being Eclipse-based, can technically do the job (and has the advantage of some of the setup being done), but it's so out-of-date at this point that it's not worth it. Newer Eclipse versions have improved noticeably, so it's best to grab a recent version. Currently, that means <a href="https://eclipse.org/mars/">Mars</a>, or Eclipse 4.5.1.</p>
+<p>Before you dive into OSGi development, you'll need a proper development environment, and that usually means Eclipse. Domino Designer, being Eclipse-based, can technically do the job and has the advantage of some of the setup being done, but it's so out-of-date at this point that it's not worth it (believe me, I tried originally). Newer Eclipse versions have improved noticeably, so it's best to grab a recent version. Currently, that means <a href="https://eclipse.org/mars/">Mars</a>, or Eclipse 4.5.1.</p>
 
 <p>Before Eclipse, you'll need to install Java if you haven't already. To do that, go to <a href="http://www.oracle.com/technetwork/java/javase/downloads/index.html">Oracle's site</a> and download the latest release for your platform. Once you install it and find out how many devices run Java, you can move on to installing Eclipse.</p>
 
 <p>Head to the <a href="https://eclipse.org/downloads/">Eclipse download page</a> and download the "Eclipse IDE for Java EE Developers" for your platform. They've recently added an Installer at the top of the page, and that works as well, but adds some new wrinkles that haven't made it into common knowledge yet. For now, you may want to stick with the "...or download an Eclipse Package" section. The "bitness" (32 or 64) doesn't matter too much - you should generally match the bitness of your OS.</p>
 
-<p>Once you have Eclipse installed and running ("installation" generally involves dragging the extracted ZIP file content somewhere), the next step is to teach Eclipse about the XPages artifacts. If you're running on Windows and have a local Domino server, the <a href="http://www.openntf.org/main.nsf/project.xsp?r=project/XPages%20SDK%20for%20Eclipse%20RCP">XPages SDK</a> may be your friend, though it hasn't been fully tested for Mars. If you are running on a non-Windows OS or otherwise don't want to go the full SDK route, there's a simpler route that lacks the automation and debugger integration.</p>
+<p>Once you have Eclipse installed and running ("installation" generally involves dragging the extracted ZIP file content somewhere), the next step is to teach Eclipse about the XPages artifacts. If you're running on Windows and have a local Domino server, the <a href="http://www.openntf.org/main.nsf/project.xsp?r=project/XPages%20SDK%20for%20Eclipse%20RCP">XPages SDK</a> may be your friend, though it hasn't been fully tested for Mars. If you are running on a non-Windows OS or otherwise don't want to go the full SDK route, there's a quick route that lacks the automation and debugger integration.</p>
 
-<p>Setting up the environment used to be something of a hassle, but it became much simpler ever since IBM released the <a href="http://www.openntf.org/main.nsf/project.xsp?r=project/IBM%20Domino%20Update%20Site%20for%20Build%20Management">Update Site for Build Management</a>. Originally made for Maven-development use (sort of), this Update Site also serves as a quick stop to pick up all of the dependencies you need for XPages development in one place.</p>
+<p>Setting up the environment used to be something of a hassle, but it became much simpler ever since IBM released the <a href="http://www.openntf.org/main.nsf/project.xsp?r=project/IBM%20Domino%20Update%20Site%20for%20Build%20Management">Update Site for Build Management</a>. Primarily made for Maven-development use (sort of), this Update Site also serves as a quick stop to pick up all of the dependencies you need for XPages development in one place.</p>
 
 <p>To make use of the Update Site, download the file from OpenNTF, extract it, and then extract the <code>UpdateSite.zip</code> file contained therein. You should end up with a folder like this:</p>
 
@@ -59,15 +59,17 @@
 
 <p><img src="notes/java-thing/jvm.png" width="676" height="597" /></p>
 
+<p>On the Mac, you can get a similar Java release from <a href="https://support.apple.com/kb/DL1572?locale=en_US">Apple</a>, which nowadays will end up in <code>/Library/Java/JavaVirtualMachines</code> (older installers put it in <code>/System/Library/Java/JavaVirtualMachines</code>).
+
 <p>Now that Eclipse is set up, the next step will be to break ground on making an actual XPages plugin.</p>
 
-## That Java Thing, Part 4: Starting An XSP Library
+## That Java Thing, Part 4: Creating the Plugin
 
 <p>To make a basic XPages library, we'll need to create the trio of OSGi projects: the plugin, the feature, and the update site. For a long time, the <a href="http://www.openntf.org/main.nsf/project.xsp?r=project/XSP%20Starter%20Kit">XSP Starter Kit</a> has been a great go-to starting point for this sort of thing. It definitely covers almost all of the potential ground, but it can be a bit overkill when you just want to put some classes in a shared place. So, for this exercise, we'll start from scratch.</p>
 
 <p>But before we do that, we should create a Git first. This isn't required, but it's a good idea, and Git repositories are so "cheap", technically, that there's no reason not to. There are a number of ways to do it - you can create and manage them via the command line, via a dedicated tool like <a href="https://www.sourcetreeapp.com">SourceTree</a>, or via the embedded Git client in Eclipse. We'll do the latter here.</p>
 
-<p>To work with Git repositories, first add the Git Repositories view to your Eclipse workspace by going to Windows &rarr; Show View &rarr; Other...:</p>
+<p>To work with Git repositories, first add the Git Repositories view (Eclipse's "view" refers to the panes you see in the window) to your Eclipse UI by going to Windows &rarr; Show View &rarr; Other...:</p>
 
 <p><img src="notes/java-thing/show-view.png" width="317" height="444" /></p>
 
@@ -94,28 +96,277 @@
 
 <p><img src="notes/java-thing/new-project-3.png" width="531" height="652" /></p>
 
-- Plugin, feature, update site
-- XSP Starter Kit
-- Plugin - com.example.xsp.plugin
-	- Class extending AbstractXspLibrary
-	- Create a few other classes
-	- MANIFEST.MF - the central definition of the plugin (despite its weird name)
-		- Export packages here
-		- Target JavaSE-1.6
-	- plugin.xml - though it SOUNDS central, it's only needed for hooking into defined extension points
-		- Reference the library class
-	- build.properties - Eclipse-specific (sort of) instruction set for what goes into the plugin
-- Feature - com.example.xsp.feature
-	- All it has to do is reference the plugin
-- Update Site - com.example.xsp.update
-	- Reference the feature
-	- Build All
+<p>Then, click "Finish". It will ask you if you want to switch to the "Plug-in Development" perspective - "perspectives" are an Eclipse term for groupings+layouts of views for different purposes. You can choose either Yes or No, since the other perspective is very similar to the default J2EE perspective. If you choose "Yes", you'll have to re-add the Git Repositories view as above.</p>
 
-## Plugin Installation
+<p>Once you've created the project, it's time to check it in to Git. Right-click on the Git repository in the Git Repositories view and choose "Commit...". The first time you do this, it will prompt you for a name and email address, which are pretty arbitrary, but it's good to keep them consistent across your Git presences. On the commit page, provide a useful message and click the "Select All" button (the middle one in the top right of the "Files" section) to include all of the newly-created files, and hit "Commit":</p>
 
-- Point the Import Features of the NSF to the update site project
-- Check the library in Designer
-- Look at the Package Explorer view
+<p><img src="notes/java-thing/git-commit.png" width="646" height="649" /></p>
+
+<p>Now that the plugin's skeleton is in place, the next post will cover some details about it and how to turn it into an XSP Library.</p>
+
+## That Java Thing, Part 4: Expanding the Plugin
+
+<p>In the last post, we created an empty plugin project for our XPages library. Today, we'll flesh that plugin out a bit and add the actual XSP hooks.</p>
+
+<p>The first step is to start filling in some details in the plugin's Manifest file, which is the core description of what the plugin does and what it requires in its environment. To begin with, open the MANIFEST.MF file in the META-INF folder of your project and check the "This plug-in is a singleton" checkbox:</p>
+
+<p><img src="notes/java-thing/singleton.png" width="468" height="232" /></p>
+
+<p>During one of the steps later, Eclipse would have yelled at us to do that anyway. This checkbox means that the plugin expects to be the only one of its kind active on the server. This is because it will contribute to the XSP Library extension point, and it should prevent duplicate contributions of the same library from different versions.</p>
+
+<p>Next, go to the Dependencies tab of the Manifest editor, click "Add..." in the "Required Plug-ins" section on the left, and add "com.ibm.xsp.core":</p>
+
+<p><img src="notes/java-thing/dependency.png" width="597" height="505" /></p>
+
+<p>Do the same with "com.ibm.commons":</p>
+
+<p><img src="notes/java-thing/required-plugins.png" width="467" height="218" /></p>
+
+<p>Now, save and close the Manifest. The next step is to fix up a minor problem I forgot about in the last post: the base package name. By default, the base package is named after the plugin project, which means it now contains a redundant "plugin" part. That's not a <em>problem</em> per se, but it's not needed, and this will be a good introduction to Eclipse refactoring.</p>
+
+<p>Expand the "src/main/java" (or "src" if you left it as the default) package folder within the project, then right-click on "com.example.xsp.plugin" and choose "Refactor" &rarr; "Rename...". Change the name to "com.example.xsp", make sure "Update references" is checked, check "Update fully qualified names in non-Java text files", and click "Preview". This should list a couple changes - Eclipse looks for references to the class in both Java and non-Java files to try to cover all of the bases. In a larger project, there may still be lingering references elsewhere, but in this case it does everything for us. Click "OK".</p>
+
+<p>It's possible that there may be a small detour at this point. On my machine, I noticed a strange problem in Eclipse after making this change: it set the output folder of the project to a nonsense directory within the source. To make sure this isn't happening, double-click on <code>build.properties</code> and go to the "build.properties" tab. Make sure the "output.." line reads <code>output.. = target/classes</code> (or <code>output.. = bin</code> if you left the defaults). This is the file that controls many of the compilation settings for the plugin, and this specifically specifies the location for the compiled Java classes.</p>
+
+<p>Now, time to expand the Activator a bit. Expand "com.example.xsp" and open the "Activator.java" file. The Activator class is an optional but there-by-default class that provides a couple hooks during the lifecycle of the plugin. For XSP libraries, there's usually not too much going on here, but it can serve as a useful coordinating and debugging point.</p>
+
+<p>One such potential use is a centralized logger configuration. At least for now, we'll just use the basic JVM logging classes, since "proper" OSGi logging is <a href="https://encrypted.google.com/search?hl=en&q=osgi%20logging">a whole thing</a>. With the addition of a logging property and initialization message, the Activator looks like this:</p>
+
+<pre class="brush: java">package com.example.xsp;
+
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import org.osgi.framework.BundleActivator;
+import org.osgi.framework.BundleContext;
+
+public class Activator implements BundleActivator {
+
+	private static BundleContext context;
+	
+	public static final Logger log = Logger.getLogger(Activator.class.getPackage().getName());
+	static {
+		log.setLevel(Level.FINEST);
+	}
+
+	static BundleContext getContext() {
+		return context;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * @see org.osgi.framework.BundleActivator#start(org.osgi.framework.BundleContext)
+	 */
+	public void start(BundleContext bundleContext) throws Exception {
+		Activator.context = bundleContext;
+		
+		if(log.isLoggable(Level.INFO)) {
+			log.info("Starting Example XPages Library");
+		}
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * @see org.osgi.framework.BundleActivator#stop(org.osgi.framework.BundleContext)
+	 */
+	public void stop(BundleContext bundleContext) throws Exception {
+		Activator.context = null;
+	}
+
+}</pre>
+
+<p>The <code>static</code> block that sets the log level is a good trick to know about: that block executes once, when the class is first loaded. It's distinct from a contructor, which turns each time a new object of the class is created. It may help to think of the static portions of a class (the properties, methods, and this block) as a sort of special singleton version of the class created by the runtime. This sort of thing is non-obvious to new Java developers, but it starts to make sense after you do it for a while.</p>
+
+<p>With the Activator in place, the next step is the actual XPages library class, which provides the specific details about the plugin's XSP interactions. Right-click on the "com.example.xsp" package and choose "New" &rarr; "Class" (if "Class" doesn't appear in that list, choose "Other" and then find "Class" within the "Java" folder). In the "New Java Class" dialog, click "Browse..." in the "Superclass" line around the middle, and look for the class <code>AbstractXspLibrary</code>:</p>
+
+<p><img src="notes/java-thing/abstractxsplibrary.png" width="599" height="170" /></p>
+
+<p>Set the class name to "Example Library" and leave everything else as the defaults:</p>
+
+<p><img src="notes/java-thing/new-java-class.png" width="537" height="639" /></p>
+
+<p>When creating the class, it will fill in a single required method: <code>getLibraryId()</code>. This method's job is to return a string that should be unique across XPages libraries, and which will show up as the library's identifier in Designer. By convention, this is related to the Java reverse-DNS name you're using, plus a suffix like ".library":</p>
+
+<pre class="brush: java">@Override
+public String getLibraryId() {
+	return Activator.class.getPackage().getName() + ".library";
+}</pre>
+
+<p>There are a number of other methods, though, that are worth overriding in a normal plugin, related to the plugin setup, the other XSP libraries it depends on, and its versioning. This is a reasonable baseline for a modern XPages library that will use the Extension Library:</p>
+
+<pre class="brush: java">package com.example.xsp;
+
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import com.ibm.xsp.library.AbstractXspLibrary;
+
+public class ExampleLibrary extends AbstractXspLibrary {
+	
+	private static final Logger log = Activator.log;
+	
+	static {
+		if(log.isLoggable(Level.FINE)) {
+			log.fine(ExampleLibrary.class.getName() + &quot; loaded&quot;);
+		}
+	}
+
+	@Override
+	public String getLibraryId() {
+		return Activator.class.getPackage().getName() + &quot;.library&quot;;
+	}
+
+	@Override
+	public String getPluginId() {
+		return Activator.getContext().getBundle().getSymbolicName();
+	}
+	
+	@Override
+	public String getTagVersion() {
+		return &quot;1.0.0&quot;;
+	}
+	
+	@Override
+	public String[] getDependencies() {
+		return new String[] {
+				&quot;com.ibm.xsp.core.library&quot;,
+				&quot;com.ibm.xsp.extsn.library&quot;,
+				&quot;com.ibm.xsp.domino.library&quot;,
+				&quot;com.ibm.xsp.designer.library&quot;,
+				&quot;com.ibm.xsp.extlib.library&quot;
+		};
+	}
+	
+	@Override
+	public boolean isGlobalScope() {
+		return false;
+	}
+}</pre>
+
+<p>With that class in place, there's one final step for making this plugin a proper XSP library: the extension point. Extension points are how the XPages runtime knows which plugins provide libraries like this. Open the MANIFEST.MF file again and click on "Extensions" on the right side of the first page:</p>
+
+<p><img src="notes/java-thing/extensions.png" width="477" height="131" /></p>
+
+<p>Eclipse will ask you if you want to show the hidden Extensions panel, which you do. On that tab, click "Add..." and choose "com.ibm.commons.Extension":</p>
+
+<p><img src="notes/java-thing/extension.png" width="522" height="701" /></p>
+
+<p>Once added, there will be two fields on the right side. In "type", enter "com.ibm.xsp.Library". In "class", click "Browse" and search for the name of the library created earlier, "com.example.xsp.ExampleLibrary". Once this is added, you should be able to click on the "plugin.xml" tab in the editor and see something like this:</p>
+
+<pre class="brush: xml">&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;
+&lt;?eclipse version=&quot;3.4&quot;?&gt;
+&lt;plugin&gt;
+   &lt;extension
+         point=&quot;com.ibm.commons.Extension&quot;&gt;
+      &lt;service
+            class=&quot;com.example.xsp.ExampleLibrary&quot;
+            type=&quot;com.ibm.xsp.Library&quot;&gt;
+      &lt;/service&gt;
+   &lt;/extension&gt;
+
+&lt;/plugin&gt;</pre>
+
+<p>There will also be a file named "plugin.xml" in your project.</p>
+
+<p>After all that, we have a functional basis for our plugin. There are definitely a lot of things to remember in this process, but they start to make a sort of sense the more you do it.</p>
+
+<p>With that set, commit your changes, where you can see the moved Activator file and the addition of the Library stuff:</p>
+
+<p><img src="notes/java-thing/git-commit-2.png" width="638" height="640" /></p>
+
+<p>In the next post, we'll create the feature and update-site projects needed to actually install this plugin in Designer and Domino.</p>
+
+## That Java Thing, Part 6: Creating the Feature and Update Site
+
+<p>The last post covered turning our nascent plugin into a proper XPages library, so now it's time to fill in the remaining pieces to get it installed.</p>
+
+<p>To do that, we'll need a feature and an update site. The feature will point to our plugin - in a more-complicated setup, this could point to several related plugins, but we'll just need the one. The update site will do similarly, referencing the feature in a way that Eclipse-type platforms know about.</p>
+
+<p>Go to File &rarr; New and choose "Feature Project" within "Plug-in Development":</p>
+
+<p><img src="notes/java-thing/new-feature-1.png" width="524" height="505" /></p>
+
+<p>Hit "Next" and fill out the feature details:</p>
+
+<ul>
+	<li>Set the project name to "com.example.xsp.feature"</li>
+    <li>Override the location with a folder inside the Git repository (remembering to include the feature name in the path, to avoid placing it in the top-level folder)</li>
+    <li>Pick a feature name, such as "Example XSP Library Feature"</li>
+</ul>
+
+<p><img src="notes/java-thing/new-feature-2.png" width="517" height="526" /></p>
+
+<p>Click "Next", find and check "com.example.xsp.plugin" in the list of plugins to include in the feature, and click "Finish":</p>
+
+<p><img src="notes/java-thing/new-feature-3.png" width="522" height="526" /></p>
+
+<p>That's about it for the feature. Next up: the update site. As before, go to File &rarr; New and choose "Update Site Project" within "Plug-in Development":</p>
+
+<p><img src="notes/java-thing/new-update-site-1.png" width="519" height="500" /></p>
+
+<p>There's not much configuration to do for this one: just name it "com.example.xsp.update" and override its location to be within your Git repository:</p>
+
+<p><img src="notes/java-thing/new-update-site-2.png" width="516" height="498" /></p>
+
+<p>Once the update site is created, click "Add Feature.." in the site.xml editor and add the new "com.example.xsp.feature" project:</p>
+
+<p><img src="notes/java-thing/new-update-site-3.png" width="464" height="179" /></p>
+
+<p>One last optional step is to set up a category in the update site, which will help organization on the server. To do that, click "New Category" and give it a name and ID. Then, drag the feature in the list onto the category to add it to the group:</p>
+
+<p><img src="notes/java-thing/managing-the-site.png" width="463" height="250" /></p>
+
+<p>Now the update site definition is set up, and the next step is to click "Build All" to have Eclipse package your plugin inside the update site. That will create a number of files within your update site project, which are the actual artifacts we need:</p>
+
+<p><img src="notes/java-thing/build-results.png" width="343" height="157" /></p>
+
+<p>Next is to install the library into Designer. Launch Notes, then Designer (the sequence is important to avoid a bug with NSF update sites, so I stick to this habit), and open Preferences. In there, go to the "Domino Designer" section and check "Enable Eclipse plug-in install":</p>
+
+<p><img src="notes/java-thing/designer-prefs.png" width="429" height="178" /></p>
+
+<p>Hit "OK" to close the preferences and then go to File &rarr; Application &rarr; Install. In the dialog that pops up (sometimes there's a lengthy delay before it does for some reason), select "Search for new features to install" and click "Next". On the next pane, choose "Add Folder Location..." and browse to the update site project:</p>
+
+<p><img src="notes/java-thing/add-folder-location.png" width="278" height="258" /></p>
+
+<p>The next dialog will prompt for a name, and for now the default will do. Click "OK" in this dialog and "Finish" in the main one. If all goes well, that should bring up another dialog after a couple of seconds, which will allow you to select the feature:</p>
+
+<p><img src="notes/java-thing/update.png" width="592" height="535" /></p>
+
+<p>Click "Next" and then "Finish". As it installs, you'll get a prompt to install the unsigned plugin, so select "Install this plug-in" and click "OK". Designer will do its thing and then display a small toast window in the bottom right asking if you want to restart now. It at least used to be the case that clicking this didn't do a proper restart (presumably due to the Notes stuff), so I still avoid clicking it. Instead, close Notes and Designer, and then relaunch them (Notes first again).</p>
+
+<p>Now, to see that everything is working, open an existing application in Designer (or make a new one), go to Application Configuration &rarr; Xsp Properties &rarr; Page Generation tab, and look for "com.example.xsp.library" in the "XPage Libraries" section:</p>
+
+<p><img src="notes/java-thing/xpage-libraries.png" width="394" height="241" /></p>
+
+<p>If it's <em>not</em> there, something went wrong. Unfortunately, debugging this sort of thing can get hairy, so it'd probably be best to ask me or someone else knowledgable about plugins for assistance for now.</p>
+
+<p>Assuming it <em>did</em> work, though: great! Next up is the installation on the server. This is a whole tutorial on its own, and fortunately <a href="http://www-10.lotus.com/ldd/ddwiki.nsf/xpAPIViewer.xsp?lookupName=XPages+Extensibility+API#action=openDocument&res_title=XPages_Extension_Library_Deployment&content=apicontent">IBM has done the job for me</a>. The upshot of those instructions is:</p>
+
+<ul>
+	<li>Create a database on the server using the "Eclipse Update Site" template (updatesite.ntf) and clean up the ACL to something appropriate. To see the template, make sure to click "Show advanced templates".</li>
+    <li>Import <code>com.example.xsp.update</code> by using the "Import Local Update Site" option and pointing to its site.xml file</li>
+    <li>Set the notes.ini property "OSGI_HTTP_DYNAMIC_BUNDLES" on the server to point to the file name of that update site</li>
+    <li>Restart HTTP or the entire server</li>
+</ul>
+
+<p>Once HTTP or the server is restarted, you can test to see if it's working by creating an application on the server that has the library checked in the Xsp Properties page as above, and then visiting an XPage in it with a browser. If it's working, it will load normally; otherwise, it will complain about the application relying on a missing library.</p>
+
+<p>So that covers the build and installation cycle! There's one last change to make in the projects before we commit them to Git. The update site project produces tons of Jar files - two for every "Build All" click - and there's no need to check them into the repository. This is a job for a <code>.gitignore</code> file, which we'll put in the update site project because we don't want to ignore intentional Jars later - Git ignore files cascade hierarchically. Right-click on the update site project in Eclipse and choose New &rarr; File:</p>
+
+<p><img src="notes/java-thing/gitignore.png" width="669" height="70" /></p>
+
+<p>Name the file ".gitignore" (with the starting dot) and click "Finish". The file contents should be a single line:</p>
+
+<pre class="brush: plain">*.jar</pre>
+
+<p>Now, go to commit the changes to the repository, and you should be able to see the projects and Git ignore file we created, but not the Jars:</p>
+
+<p><img src="notes/java-thing/git-commit-3.png" width="634" height="642" /></p>
+
+<p>Now that we have the library built and deployed to the server, the next step will be to actually make it useful, by adding some Java code and accessing it from the XPages application.</p>
+
+## Adding a class to the plugin
+
 - Make sure it works on the server - basic SSJS call to construct a demo object
 
 ## Small Aside (Optional): Source Bundles
