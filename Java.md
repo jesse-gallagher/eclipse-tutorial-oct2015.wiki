@@ -365,16 +365,265 @@ public class ExampleLibrary extends AbstractXspLibrary {
 
 <p>Now that we have the library built and deployed to the server, the next step will be to actually make it useful, by adding some Java code and accessing it from the XPages application.</p>
 
-## Adding a class to the plugin
+## That Java Thing, Part 7: Adding a Managed Bean to the Plugin
 
-- Make sure it works on the server - basic SSJS call to construct a demo object
+<p>For today's step, we'll deal more with the meat of the task: putting your own code in the plugin. There are a lot of options for what a plugin can provide, ranging from just storing classes to be accessed from elsewhere to being full-on OSGi web applications. Adding a managed bean certainly falls on the simpler side of this spectrum, but it's also one of the most common uses. These steps should also be very familiar if you've created a managed bean in an XPages NSF before.</p>
 
-## Small Aside (Optional): Source Bundles
+<p>Before we get started, it will be useful later to access Extension Library code from this plugin, so there's a quick detour. In order to allow the plugin to "see" ExtLib code, the appropriate ExtLib plugin needs to be added as a dependency. Go to the MANIFEST.MF file's "Dependencies" tab and add <code>com.ibm.xsp.extlib</code> to the list:</p>
 
-- Secondary source feature
+<p><img src="notes/java-thing/required-plugins-2.png" width="478" height="183" /></p>
 
-		bin.includes = feature.xml
-		generate.feature@com.somecompany.xsplib.source = com.somecompany.xsplib.feature
+<p>Now, create a new class with an appropriate name by right-clicking on the <code>src/main/java</code> folder and selecting New &rarr; Class as before. Set its package to "com.example.xsp.beans" and its name to "ExampleBean". You don't <em>have</em> to name your bean classes with "Bean", but sometimes it makes sense. Make sure to add the <code>java.io.Serializable</code> interface via the "Add..." button in that section.</p>
+
+<p><img src="notes/java-thing/managed-bean-1.png" width="534" height="638" /></p>
+
+<p>When you create the class, Eclipse will put a squiggly underline beneath the class name, indicating that it has a warning for you. If you hover your cursor over it (or hit Ctrl-1 while the cursor is on the line), you'll get more information and an option to fix it:</p>
+
+<p><img src="notes/java-thing/managed-bean-2.png" width="698" height="153" /></p>
+
+<p>What this message is talking about has to do with serialization - the process of storing the Java object outside of memory and retrieving it later - and is something that would come up more in applications that intentionally store data long-term. For a thorough explanation of this and many other things, I can't recommend <a href="http://www.amazon.com/dp/0321356683">Effective Java</a> enough. For our purposes as XPages developers, though, it's fine to pick the "default" option - we want more classes Serializable than other Java apps, but we care less about their long-term storage.</p>
+
+<p>Next, add a basic "getter" method that returns a String we can see later, as well as a static method to retrieve the bean from the XPages environment from Java:</p>
+
+<pre class="brush: java">package com.example.xsp.beans;
+
+import java.io.Serializable;
+
+import javax.faces.context.FacesContext;
+
+import com.ibm.xsp.extlib.util.ExtLibUtil;
+
+public class ExampleBean implements Serializable {
+	private static final long serialVersionUID = 1L;
+	
+	public static ExampleBean get() {
+		return (ExampleBean)ExtLibUtil.resolveVariable(FacesContext.getCurrentInstance(), &quot;exampleBean&quot;);
+	}
+
+	public String getFoo() {
+		return &quot;hello from &quot; + getClass().getSimpleName();
+	}
+}</pre>
+
+<p>Now, in order to make this a managed bean, well have to add a local faces-config file. These files have the same format as the one in the NSF. There's another nod towards Maven here: we'll put the XML file in a separate "resources" folder in the project, which is where Maven expects to find this sort of thing. Right-click the project and choose New &rarr; Source Folder:</p>
+
+<p><img src="notes/java-thing/new-source-folder.png" width="632" height="260" /></p>
+
+<p>Name it "src/main/resources":</p>
+
+<p><img src="notes/java-thing/new-source-folder-2.png" width="521" height="438" /></p>
+
+<p>Right-click on this newly-created source folder and choose New &rarr; Other, and within the dialog choose "File" from the "General" section:</p>
+
+<p><img src="notes/java-thing/beans-file-1.png" width="520" height="500" /></p>
+
+<p>On the next screen, name the file "beans.xml" and click Finish:</p>
+
+<p><img src="notes/java-thing/beans-file-2.png" width="518" height="606" /></p>
+
+<p>Most likely, Eclipse will open the file on the "Design" tab, which is pretty useless for this - it's better to switch to the "Source" tab. In this file, fill in the basic faces-config structure and an entry for the managed bean:</p>
+
+<pre class="brush: xml">&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;
+&lt;faces-config&gt;
+	&lt;managed-bean&gt;
+		&lt;managed-bean-name&gt;exampleBean&lt;/managed-bean-name&gt;
+		&lt;managed-bean-class&gt;com.example.xsp.beans.ExampleBean&lt;/managed-bean-class&gt;
+		&lt;managed-bean-scope&gt;view&lt;/managed-bean-scope&gt;
+	&lt;/managed-bean&gt;
+&lt;/faces-config&gt;</pre>
+
+<p>Now that we have this file, we have to tell the XPages runtime to actually use it as a faces-config file. To do that, go back to the ExampleLibrary class and implement the <code>getFacesConfigFiles</code> method, which lists the XML files from the plugin to contribute to the environment:</p>
+
+<pre class="brush: java">@Override
+public String[] getFacesConfigFiles() {
+	return new String[] {
+			&quot;beans.xml&quot;
+	};
+}</pre>
+
+<p>The "@Override" bit above the method is indicating to the compiler that you are intentionally overriding a method declared in the superclass or interface - this is to help you ensure that you keep the method names correct for any code calling them.</p>
+
+<p>Now, there are two minor remaining items to take care of before we deploy: exposing the class to Java code elsewhere and making sure the newly-created source folder is included in the build.</p>
+
+<p>To do the former, open up the MANIFEST.MF file and go to the "Runtime" tab. Here, we can list the Java packages that should be available to code within the application (or other plugins). Since we'll want to have code that accesses the bean directly, add the "com.example.xsp.beans" package to the "Exported Packages" list:</p>
+
+<p><img src="notes/java-thing/exported-packages.png" width="500" height="189" /></p>
+
+<p>This is important to do for any new package that is going to be accessed externally.</p>
+
+<p>Next, go to the "build.properties" tab of the MANIFEST.MF editor (or open the build.properties file directly) and add the <code>src/main/resources</code> folder to the list of source folders:</p>
+
+<pre class="brush: plain">source.. = src/main/java/,\
+           src/main/resources/
+output.. = target/classes
+bin.includes = META-INF/,\
+               .,\
+               plugin.xml</pre>
+
+<p>The syntax of this file takes a little getting used to - the backslashes on many lines indicate that the next line should also be part of the same definition, but is split up for legibility.</p>
+
+<p>With that, we're all set on this side. Head over to the site.xml file in the update site project and click "Build All" to build a new version of the plugin. Once that's done, go to the Update Site NSF for the server and import the new build, and then <code>restart task http</code> on the server console. Similarly, use the File &rarr; Application &rarr; Install routine in Designer to install the new version of the plugin there, and relaunch Notes.</p>
+
+<p>Now that the bean is installed, you can test it out to make sure it's working by creating a new XPage in an app on the server with this content on the "Source" tab:</p>
+
+<pre class="brush: xml">&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;
+&lt;xp:view xmlns:xp=&quot;http://www.ibm.com/xsp/core&quot;&gt;
+	&lt;xp:text value=&quot;#{exampleBean.foo}&quot;/&gt;
+&lt;/xp:view&gt;</pre>
+
+<p>When you launch the page in a browser, it should say "hello from ExampleBean". To try out the static <code>get()</code> method we created, change the XPage source to:</p>
+
+<pre class="brush: xml">&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;
+&lt;xp:view xmlns:xp=&quot;http://www.ibm.com/xsp/core&quot;&gt;
+	&lt;xp:text&gt;&lt;xp:this.value&gt;&lt;![CDATA[#{javascript:
+		&quot;the bean says: &quot; + com.example.xsp.beans.ExampleBean.get().getFoo()
+	}]]&gt;&lt;/xp:this.value&gt;&lt;/xp:text&gt;
+&lt;/xp:view&gt;</pre>
+
+<p>When you view that, you should see basically the same thing, prefixed with "the bean says: ". Whenever I make a change to test something that should have the same visual result, I like to toss in a small variation to make sure that my changes did, in fact, take effect.</p>
+
+<p>For a lot of cases, this step may be all you need - many XPage libraries consist primarily as storehouses for Java classes and a few managed beans. The next couple steps are going to deal with some variations on this, plus some nice-to-haves.</p>
+
+## That Java Thing, Part 8: Source Bundles
+
+<p>Before anything else today, Eric McCormick reminding that yesterday's post missed the final step: committing the changes. So, let's take care of that right now. On my side, since my Windows VM is also being accessed from the Mac side, it's worthwhile to add a <code>.gitignore</code> file to the root of the repo to keep out all the <code>.DS_Store</code> nonsense. <a href="https://github.com/github/gitignore/blob/master/Java.gitignore">GitHub's Java gitignore</a> is a good start, though skipping the part about ignoring Jar files. In your text editor of choice, create a new file named ".gitignore" in the root directory of the Git repository, with this content:</p>
+
+<pre class="brush: plain">._*
+Thumbs.db
+.DS_Store
+
+*.class
+
+# Mobile Tools for Java (J2ME)
+.mtj.tmp/
+
+# Package Files #
+#*.jar
+*.war
+*.ear
+
+# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
+hs_err_pid*</pre>
+
+<p>Then commit the files:</p>
+
+<p><img src="notes/java-thing/git-commit-4.png" width="634" height="640" /></p>
+
+<p>Now, on to today's topic: adding a source bundle. This is a small topic, but will be very useful as you work down the line. As it stands right now, even though you have access to the source code of your plugin, Designer doesn't, and that means that you don't have nice parameter names, inline Javadoc, or viewable source when working with your classes in an actual XPages application. Since XSP libraries are almost always open-source or internal-use-only, including a source bundle is the fastest way to achieve all of these.</p>
+
+<p>The way to do this is pretty non-obvious, but not complex once you know what to do. The work will be done with a new feature project, so go to File &rarr; New &rarr; Other and then "Feature Project" within "Plug-in Development". This should be set up very similarly to the original feature:</p>
+
+<ul>
+	<li>Set the project name to "com.example.xsp.source.feature"</li>
+    <li>Override the location with a folder inside the Git repository</li>
+    <li>Pick a variant on your original feature name, so "Example XSP Library Source Feature"</li>
+</ul>
+
+<p><img src="notes/java-thing/source-feature.png" width="517" height="524" /></p>
+
+<p>Unlike before, however, we <em>don't</em> want to select any plugins on the next pane - instead, just hit "Finish". This feature is going to use some Eclipse trickery to automatically generate a "source" version of the existing feature. Once the project is created, open its <code>feature.xml</code> file and go to the "feature.xml" tab. On there, add a bit of XML to manually specify the non-existent source plugin (I've left out the "description", "copyright", and "license" blocks, which are required even if just stubs):</p>
+
+<pre class="brush: xml">&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;
+&lt;feature
+      id=&quot;com.example.xsp.source.feature&quot;
+      label=&quot;Example XSP Library Source Feature&quot;
+      version=&quot;1.0.0.qualifier&quot;&gt;
+
+   &lt;!-- *snip * --&gt;
+
+	&lt;includes
+         id=&quot;com.example.xsp.plugin.source&quot;
+         version=&quot;0.0.0&quot;/&gt;
+&lt;/feature&gt;</pre>
+
+<p>Then, go to the "build.properties" tab and add a second line to tell Eclipse's builder to generate the source plugin:</p>
+
+<pre class="brush: plain">bin.includes = feature.xml
+generate.feature@com.example.xsp.plugin.source = com.example.xsp.feature</pre>
+
+<p>Next, open the <code>site.xml</code> file in the update site project and add the new feature to the "Managing the Site" section:</p>
+
+<p><img src="notes/java-thing/source-feature-2.png" width="458" height="246" /></p>
+
+<p>Now, save and "Build All". Then, go back to Designer and install the latest version from the update site, which should now have a second feature listed:</p>
+
+<p><img src="notes/java-thing/source-feature-3.png" width="593" height="535" /></p>
+
+<p>When you install that and relaunch Notes/Designer, you'll be able to access the source of your plugin. To see this in action, open your application in Designer and then go to the "Package Explorer" view (you may have to add it via Window &rarr; Show Eclipse Views &rarr; Package Explorer). Find your NSF's project and expand the "Plug-in Dependencies" category. Towards the bottom, you should see the example plugin Jar file - expand that and double-click on one of the classes:</p>
+
+<p><img src="notes/java-thing/source-feature-4.png" width="306" height="88" /></p>
+
+<p><img src="notes/java-thing/source-feature-5.png" width="305" height="127" /></p>
+
+<p>If all went well, you should see the source to the original class, instead of Eclipse's incomprehensible bytecode dump. Additionally, now, when you access these classes from Java code inside your NSF, you'll get improved inline help, with correct parameter names and Javadoc (if you actually write the Javadoc).</p>
+
+<p>The next step will be another small but useful topic: adding some third-party Jars to your plugin, either to use internally or to expose to your XPages applications.</p>
+
+## That Java Thing, Part 9: Expanding the Plugin - Jars
+
+<p>So it appears that I once again forgot to commit my changes. Well, consider this a cautionary tale, but we can still salvage the situation a bit by committing the previous changes before embarking on an unrelated modification - it's that mixing of different changes that can cause trouble in a source control repository.</p>
+
+<p><img src="notes/java-thing/git-commit-5.png" width="634" height="642" /></p>
+
+<p>For today's post, we'll add a third-party Jar to our plugin in order to use it internally and provide it to external applications (and we'll cover why those are distinct things).</p>
+
+<p>The Jar we'll use is <a href="https://commons.apache.org/proper/commons-lang/">Apache Commons Lang</a>, because it's a nice simple case without complicated dependencies. Embedding it inside a plugin is actually not the <em>ideal</em> deployment strategy for this, since it already contains OSGi metadata, but this setup is often the most expedient.</p>
+
+<p>To start, <a href="http://commons.apache.org/proper/commons-lang/download_lang.cgi">download the latest binary release from their site</a> and extract the Zip. Now, in Eclipse, right-click the "com.example.xsp.plugin" project, choose New &rarr; Folder, and name it "lib". Then, right-click that new folder and choose "Import...":</p>
+
+<p><img src="notes/java-thing/jar-file-1.png" width="441" height="273" /></p>
+
+<p>Then, choose "File System" from within "General":</p>
+
+<p><img src="notes/java-thing/jar-file-2.png" width="517" height="242" /></p>
+
+<p>On the next pane, browse to the extracted folder and, within Eclipse's file-picker list, choose the binary Jar:</p>
+
+<p><img src="notes/java-thing/jar-file-3.png" width="614" height="618" /></p>
+
+<p>Next, we have to make sure that this Jar file gets included in the final build and is available to classes within the Jar. To do that, open the <code>META-INF/MANIFEST.MF</code> file and go to the "Runtime" tab. In the "Classpath" section, click "Add...", and find the newly-added file:</p>
+
+<p><img src="notes/java-thing/jar-file-4.png" width="423" height="329" /></p>
+
+<p>This does two things: it adds it to the plugin's internal classpath (specified in the <code>MANIFEST.MF</code> file) and, as a convenience in Eclipse, adds the file to <code>build.properties</code> (which controls what is included in the build). If you go to the "build.properties" tab, it should look something like this:</p>
+
+<pre class="brush: plain">source.. = src/main/java/,\
+           src/main/resources/
+output.. = target/classes/
+bin.includes = META-INF/,\
+               .,\
+               plugin.xml,\
+               lib/commons-lang3-3.4.jar</pre>
+
+<p>You should also see the Jar within your project list - being at the top level with this "jar of bits" icon means that Eclipse knows that it is included in the project's classpath:</p>
+
+<p><img src="notes/java-thing/jar-file-5.png" width="303" height="255" /></p>
+
+<p>At this point, the Jar's classes are available for use inside the plugin itself, but not exposed to the outside world. So we could add a method like this to the <code>ExampleBean</code> class and then call it from an XPage:</p>
+
+<pre class="brush: java">/**
+ * @return the Java home directory path according to Apache Commons Lang
+ */
+public String getJavaHome() {
+	return org.apache.commons.lang3.SystemUtils.getJavaHome().getAbsolutePath();
+}</pre>
+
+<p>As an aside, sometimes Designer doesn't quite obey the normal rules of OSGi visibility, but Domino does, so you can fall into a trap with packages that aren't marked as visible but are still accessible in Designer.</p>
+
+<p>Sometimes we <em>do</em> want to make these classes visible to downstream users, such as when the point of including the Jar is to distribute a set of foundational libraries used across apps. To do this, go back to the <code>MANIFEST.MF</code> file's "Runtime" tab. Now, click the "Add..." in the "Exported Packages" section. You should see all of the Apache commons packages - select them and click OK:</p>
+
+<p><img src="notes/java-thing/jar-file-6.png" width="502" height="336" /></p>
+
+<p>Now, when you build and install this plugin, the classes will be directly available in your XPages applications. This can be a good way to take a handful of Jars you may have sitting around in your <code>jvm/lib/ext</code> folder and distribute them in a better way. It's not the <em>best</em> way, since it misses some OSGi advantages like source and Javadoc for the embedded classes, but it can be much simpler than doing it "right".</p>
+
+<p>Now, commit the changes for today:</p>
+
+<p><img src="notes/java-thing/git-commit-6.png" width="634" height="640" /></p>
+
+<p>In the next post, we'll add some web resources to the plugin and make them available in a theme and able to participate in resource aggregation.</p>
+
+## Expanding the Plugin: Serving Resources
+
 
 ## Diagnostics
 
@@ -384,18 +633,6 @@ public class ExampleLibrary extends AbstractXspLibrary {
 	- Notes OSGi console (-RPARAMS -console)
 	- `ss`, `diag`, `bundle`
 
-## Expanding the Plugin: Jars
-
-- Adding some jars
-	- Drop inside a "lib" folder
-	- Mark that folder as included in build.properties
-	- Add it to the runtime classpath
-	- Export the classes
-
-## Expanding the Plugin: faces-config Contributions
-
-- Managed bean
-- Phase listener
 
 ## Expanding the Plugin: JAX-RS
 
