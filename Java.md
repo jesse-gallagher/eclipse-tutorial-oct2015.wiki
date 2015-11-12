@@ -624,6 +624,257 @@ public String getJavaHome() {
 
 ## Expanding the Plugin: Serving Resources
 
+<p>After sharing code, one of the handiest uses of a plugin is sharing web resources - stylesheets, JavaScript files, and so forth. This process is similar to the last couple steps in that, though it is not very complicated on the whole, it's pretty non-obvious how to get around to doing it.</p>
+
+<p>To start with, we'll create some resources to serve up. Expand the <code>src/main/resources</code> folder in your project (it will be slightly more useful to use the "normal" folder version and not the source folder with the brown package icon, due to Eclipse's UI) and go to New &rarr; Other, then pick "Folder" within "General". Name the folder "web":</p>
+
+<p><img src="notes/java-thing/resources-1.png" width="518" height="606" /></p>
+
+<p>The create within it a folder named "example", and within that folders named "css" and "js":</p>
+
+<p><img src="notes/java-thing/resources-5.png" width="204" height="144" /></p>
+
+<p>Then, populate it with some files - I created a basic stylesheet named "style.css" and a JavaScript file name "script.js" and placed them within the <code>css</code> and <code>js</code> folders, respectively. It doesn't matter what they contain, as long as it's something you can test later; you could also drag in any files you have from the filesystem.</p>
+
+<p>As a side note, as I did this, creating folders within the hierarchy, Eclipse got a bit wonky about refreshing the list, presumably because of the combined source/normal folder nature of <code>src/main/resources</code>. This inconvenience is a concession to the way m2e, the Maven integrator for Eclipse, will act later - it makes this folder a source folder automatically, so we may as well get used to it.</p>
+
+<p>Next, create a theme file within <code>src/main/resources</code> directly (which is to say, not in the <code>web</code> folder) and name it "example.theme". When you create it, Eclipse will likely have trouble opening up an editor: it will try to use one from the OS, which will almost definitely be invalid. Instead, right-click the file and choose Open With &rarr; Text Editor:</p>
+
+<p><img src="notes/java-thing/resources-2.png" width="671" height="237" /></p>
+
+<p>Set its contents to:</p>
+
+<pre class="brush: xml">&lt;theme extends=&quot;webstandard&quot; xmlns:xsi=&quot;http://www.w3.org/2001/XMLSchema-instance&quot; xsi:noNamespaceSchemaLocation=&quot;platform:/plugin/com.ibm.designer.domino.stylekits/schema/stylekit.xsd&quot; &gt;
+	&lt;resources&gt;
+		&lt;styleSheet href=&quot;/.ibmxspres/.extlib/example/css/style.css&quot;/&gt;
+		&lt;script clientSide=&quot;true&quot; src=&quot;/.ibmxspres/.extlib/example/js/script.js&quot;/&gt;
+	&lt;/resources&gt;
+&lt;/theme&gt;</pre>
+
+<p>Those paths look so weird because we'll be piggybacking on the ExtLib's resource-provider system.</p>
+
+<p>Now, back to Java to create the classes that will provide these resources to the platform. Because it's less terrifying, we'll start with the <code>StyleKitFactory</code>, which provides the theme to the server. Right-click on <code>src/main/java</code> and create a new Java class:</p>
+
+<ul>
+	<li>Set its package to "com.example.xsp.theme"</li>
+    <li>Set its name to "ExampleStyleKitFactory"</li>
+    <li>Add two interfaces: <code>com.ibm.xsp.stylekit.StyleKitFactory</code> and <code>com.ibm.xsp.stylekit.StyleKitListFactory</code>. The former will provide the theme to the server, while the latter will tell Designer about the name it can use</li>
+</ul>
+
+<p><img src="notes/java-thing/resources-3.png" width="534" height="637" /></p>
+
+<p>Set the class contents to this:</p>
+
+<pre class="brush: java">package com.example.xsp.theme;
+
+import java.io.InputStream;
+import java.util.Arrays;
+import java.util.List;
+
+import com.ibm.xsp.stylekit.StyleKitFactory;
+import com.ibm.xsp.stylekit.StyleKitListFactory;
+
+public class ExampleStyleKitFactory implements StyleKitFactory, StyleKitListFactory {
+
+	private static final String[] THEMES = {
+		&quot;example&quot; //$NON-NLS-1$
+	};
+	private static final List&lt;String&gt; THEMES_LIST = Arrays.asList(THEMES);
+	
+	@Override
+	public String[] getThemeIds() {
+		return THEMES;
+	}
+
+	@Override
+	public InputStream getThemeAsStream(String themeId, int scope) {
+		if (scope == StyleKitFactory.STYLEKIT_GLOBAL) {
+			if (THEMES_LIST.contains(themeId)) {
+				return getThemeFromBundle(themeId + &quot;.theme&quot;); //$NON-NLS-1$
+			}
+		}
+		return null;
+	}
+
+	@Override
+	public InputStream getThemeFragmentAsStream(String themeId, int scope) {
+		return null;
+	}
+	
+	private InputStream getThemeFromBundle(final String fileName) {
+		ClassLoader cl = getClass().getClassLoader();
+		return cl.getResourceAsStream(fileName);
+	}
+}</pre>
+
+<p>There's quite a bit going on here! Some of it is due to the nature of the task and some of it comes from my own built-up habits that come in handy as the class grows. Towards the top of the class, <code>THEMES</code> contains an array of theme names known by the plugin - in this case, just the one, but it's good to have this standardized. <code>THEMES_LIST</code> contains a <code>List</code> wrapper around that array for programmatic convenience later.</p>
+
+<p>The <code>getThemeIds</code> method is from <code>StyleKitListFactory</code> and is used by Designer to generate its list of available themes in the GUI. Implementing this interface isn't required, but it's a cross-the-Ts sort of thing.</p>
+
+<p>The remaining methods implement <code>StyleKitFactory</code>, which provides the server with the theme data itself. <code>getThemeAsStream</code> is called by the runtime when it's searching for a theme requested by the app, so it contains a couple checks to make sure that the request is indeed intended for a plugin-based (global) theme with a name that this plugin knows about. It then uses a small utility method, <code>getThemeFromBundle</code>, to get the theme as an <code>InputStream</code> from the plugin's internal filesystem. Technically, this could be anything - it could construct the theme on the fly, fetch it from a URL, or get it from anywhere else, as long as it returns an <code>InputStream</code>, but this version is the most common.</p>
+
+<p><code>getThemeFragmentAsStream</code> is an interesting beast. The Extension Library <a href="https://github.com/OpenNTF/XPagesExtensionLibrary/blob/002179f4e755795c3f00510da72843ecb0c2357f/extlib/lwp/product/runtime/eclipse/plugins/com.ibm.xsp.theme.bootstrap/src/com/ibm/xsp/theme/bootstrap/themes/StyleKitFactory.java#L39">uses it to hook in extra theme info</a> for its Bootstrap themes on the fly. This is presumably useful for ad-hoc theme hierarchies and avoiding the theme-inheritance cap, but we don't have any need for it here.</p>
+
+<p>Finally, the "$NON-NLS-1$" comment business is because I've developed a habit of enabling Eclipse's translated-strings warnings - the comments denote to the IDE that the hard-coded strings on those lines are not intended to be translated. You can ignore those if you so desire.</p>
+
+<p>Moving on, now it's time to set up our resource provider, which will serve up the web resources. Before that, we'll take a minor detour back to the <code>Activator</code> class to fix up a method signature. Add "public" to the <code>getContext</code> method:</p>
+
+<pre class="brush: java">public static BundleContext getContext() {
+	return context;
+}</pre>
+
+<p>Now, we're going to implement the resource-loading class, modeled after <a href="https://github.com/OpenNTF/XPagesExtensionLibrary/blob/002179f4e755795c3f00510da72843ecb0c2357f/extlib/lwp/product/runtime/eclipse/plugins/com.ibm.xsp.theme.bootstrap/src/com/ibm/xsp/theme/bootstrap/minifier/Loader.java">the one from Bootstrap4XPages</a>. Create a new class:</p>
+
+<ul>
+	<li>Set its package to "com.example.xsp.minifier"</li>
+    <li>Set its name to "ExampleLoader"</li>
+    <li>Set its superclass to <code>com.ibm.xsp.extlib.minifier.ExtLibLoaderExtension</code></li>
+</ul>
+
+<p><img src="notes/java-thing/resources-4.png" width="534" height="637" /></p>
+
+<p>This class will have three methods of importance to us: <code>getOSGiBundle</code> (which is obligatory), <code>loadCSSShortcuts</code>, and <code>getResourceURL</code>:</p>
+
+<pre class="brush: java">package com.example.xsp.minifier;
+
+import java.net.URL;
+
+import javax.servlet.http.HttpServletRequest;
+
+import org.osgi.framework.Bundle;
+
+import com.example.xsp.Activator;
+import com.ibm.commons.util.DoubleMap;
+import com.ibm.xsp.extlib.minifier.ExtLibLoaderExtension;
+import com.ibm.xsp.extlib.util.ExtLibUtil;
+
+public class ExampleLoader extends ExtLibLoaderExtension {
+	
+	private static final String[] LIBRARY_RESOURCE_NAMESPACES = {
+		&quot;example&quot; //$NON-NLS-1$
+	};
+
+	@Override
+	public Bundle getOSGiBundle() {
+		return Activator.getContext().getBundle();
+	}
+
+	@Override
+	public void loadCSSShortcuts(DoubleMap&lt;String, String&gt; aliases, DoubleMap&lt;String, String&gt; prefixes) {
+		if(prefixes != null) {
+			for(int i = 0; i &lt; LIBRARY_RESOURCE_NAMESPACES.length; i++) {
+				String namespace = LIBRARY_RESOURCE_NAMESPACES[i];
+				prefixes.put(&quot;9T0a&quot; + i, &quot;/.ibmxspres/.extlib/&quot; + namespace); //$NON-NLS-1$ //$NON-NLS-2$
+			}
+		}
+	}
+	
+	@Override
+	public URL getResourceURL(HttpServletRequest request, String name) {
+		for(String namespace : LIBRARY_RESOURCE_NAMESPACES) {
+			if(name.startsWith(namespace)) {
+				String path = &quot;/web/&quot; + name; //$NON-NLS-1$
+				return ExtLibUtil.getResourceURL(getOSGiBundle(), path);
+			}
+		}
+		return null;
+	}
+}</pre>
+
+<p>Once again, there's a lot going on, but you can see some general similarities to the theme provider. The <code>getOSGiBundle</code> method makes use of the <code>Activator.getContext</code> method we just modified, while the other two methods use the same sort of "internal array of Strings" pattern as before to make it easy to add more entries to the list down the line.</p>
+
+<p>Things are a little strange in the <code>loadCSSShortcuts</code> method. The goal of this method is to provide the shorthand codes used in the minified URLs for resources, and so each plugin should make sure to provide unique ones. However, I don't know of any coordinated enforcer class that does this "making sure" for us, so you kind of just have to make up a unique string of characters that <em>should</em> be unique. Here, I picked "9T0a" as the base, just because they usually look like that.</p>
+
+<p>The <code>getResourceURL</code> method is a little simpler, and is the equivalent of the earlier <code>getThemeAsStream</code> - given the incoming request for a resource name, it checks to see if it falls within its bailiwick and, if so, uses a method to provide a URL to the server environment.</p>
+
+<p>These methods, like the ones in the theme provider, can be generally used as a "just drop them in the plugin" sort of thing without modification. There are other potential tweaks you can make, but it's probably best to keep it simple.</p>
+
+<p>There's <em>two more steps</em> to getting these classes working. The theme provider needs to be registered in the <code>plugin.xml</code> and the resource loader needs to be added in the <code>Activator</code>. First, for the theme provider. Add another extension point entry to the <code>plugin.xml</code>:</p>
+
+<p><img src="notes/java-thing/resources-6.png" width="935" height="207" /></p>
+
+<p>Your plugin.xml source should look something like:</p>
+
+<pre class="brush: xml">&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;
+&lt;?eclipse version=&quot;3.4&quot;?&gt;
+&lt;plugin&gt;
+   &lt;extension
+         point=&quot;com.ibm.commons.Extension&quot;&gt;
+      &lt;service
+            class=&quot;com.example.xsp.ExampleLibrary&quot;
+            type=&quot;com.ibm.xsp.Library&quot;&gt;
+      &lt;/service&gt;
+   &lt;/extension&gt;
+   &lt;extension
+         point=&quot;com.ibm.commons.Extension&quot;&gt;
+      &lt;service
+            class=&quot;com.example.xsp.theme.ExampleStyleKitFactory&quot;
+            type=&quot;com.ibm.xsp.stylekit.StyleKitFactory&quot;&gt;
+      &lt;/service&gt;
+   &lt;/extension&gt;
+
+&lt;/plugin&gt;</pre>
+
+<p>For the loader, open the <code>Activator</code> class and add a new line to the <code>start</code> method to add the resource loader to the ExtLib's bank. The class should now look like:</p>
+
+<pre class="brush: java">package com.example.xsp;
+
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import org.osgi.framework.BundleActivator;
+import org.osgi.framework.BundleContext;
+
+import com.example.xsp.minifier.ExampleLoader;
+import com.ibm.xsp.extlib.minifier.ExtLibLoaderExtension;
+
+public class Activator implements BundleActivator {
+
+	private static BundleContext context;
+	
+	public static final Logger log = Logger.getLogger(Activator.class.getPackage().getName());
+	static {
+		log.setLevel(Level.FINEST);
+	}
+
+	public static BundleContext getContext() {
+		return context;
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * @see org.osgi.framework.BundleActivator#start(org.osgi.framework.BundleContext)
+	 */
+	public void start(BundleContext bundleContext) throws Exception {
+		Activator.context = bundleContext;
+		
+		if(log.isLoggable(Level.INFO)) {
+			log.info(&quot;Starting Example XPages Library&quot;);
+		}
+		
+		ExtLibLoaderExtension.getExtensions().add(new ExampleLoader());
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * @see org.osgi.framework.BundleActivator#stop(org.osgi.framework.BundleContext)
+	 */
+	public void stop(BundleContext bundleContext) throws Exception {
+		Activator.context = null;
+	}
+}</pre>
+
+<p>Now to see if all this work has paid off: build the update site and install it in Designer and Domino. When you relaunch Designer and open the "Xsp Properties" page of the NSF you're working with, you should see the "example" theme in the list of options (as long as you have a recent ExtLib release installed in Designer - the capability was added post-9.0.1):</p>
+
+<p><img src="notes/java-thing/resources-7.png" width="355" height="161" /></p>
+
+<p>Additionally, when you open the app on the web, you should see your CSS and JS files included. One final note about these resources: though the URLs in the theme start with "/.ibmxspres/.extlib/example", URLs references from non-XSP files (say, referencing font files from with CSS) should start instead with "/xsp/.ibmxspres/.extlib/example". The XPages runtime adds that "/xsp" when generating URLs for pages, but it doesn't do any such processing for static references.</p>
+
+<p>So... that was more complicated than it seemed at the start! Still, once it's in place, it's all pretty much "set it and forget it" - in the future, you can add files and themes more easily, just adjusting the static arrays in the appropriate classes as necessary.</p>
+
+<p>Finally, commit the changes and take a relaxing breath.</p>
+
+<p><img src="notes/java-thing/git-commit-7.png" width="636" height="641" /></p>
 
 ## Diagnostics
 
