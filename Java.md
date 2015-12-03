@@ -876,20 +876,223 @@ public class Activator implements BundleActivator {
 
 <p><img src="notes/java-thing/git-commit-7.png" width="636" height="641" /></p>
 
-## Diagnostics
+## That Java Thing, Part 11: Diagnostics
 
-- Log files
-- Console
-	- `tell http osgi ...`
-	- Notes OSGi console (-RPARAMS -console)
-	- `ss`, `diag`, `bundle`
+<p>Though my surprisingly-packed schedule the last few weeks caused a hiatus, it's time to retun to this series with a quick description of some of the diagnostic tools available to you when doing plugin development (outside of connecting the debugger, which I may do eventually).</p>
+
+<p>The primary tool in your "what the heck is going on?" toolbox should be the <a href="http://www.openntf.org/main.nsf/project.xsp?r=project/XPages%20Log%20File%20Reader">XPages Log File Reader</a>. This app does a wonderful job providing a web UI for the important diagnostic files you'll likely need to see during plugin development (or normal XPages development as well). Even if you have control over the server and could see the files on the filesystem, having them in one UI is invaluable. By looking through the available tabs and pages, you can usually track down <em>some</em> error message related to your problem. So, if you don't have this installed currently, make a point of adding it.</p>
+
+<p>Your other best friend will be the oddly-named <a href="http://www.amazon.com/gp/product/B0073DQPZ6">XPages Portable Command Guide</a>. Its purpose isn't as immediately clear as <a href="http://www.amazon.com/dp/0133373371">Mastering XPages</a>, but it contains valuable nuggets of wisdom. In particular, for the purposes of developing plugins, it describes how to use the OSGi console commands.</p>
+
+<p>By running <code>tell http osgi</code> followed by an appropriate command on the Domino server console, you can find out a bunch of important diagnostic state information about installed plugins. Things are a little obtuse in there, but eventually you learn enough to glean what you'll need to know. There are three primary commands I use: <code>ss</code>, <code>diag</code>, and <code>bundle</code>.</p>
+
+<p>The <code>ss</code> command allows you to see a status summary of plugins matching a given name prefix. So, for example, if you run it for "com.example", you should get a listing like this:</p>
+
+<pre class="brush: plain">[1140:00D0-15DC] 12/01/2015 07:44:05 AM  Remote console command issued by Jesse Gallagher/IKSG: tell http osgi ss com.example
+[0FA8:0002-0C54] 12/01/2015 07:44:05 AM  Framework is launched.
+[0FA8:0002-0C54] 12/01/2015 07:44:05 AM  id State       Bundle
+[0FA8:0002-0C54] 12/01/2015 07:44:05 AM  79 RESOLVED    com.example.xsp.plugin.source_1.0.0.201511121147
+[0FA8:0002-0C54] 12/01/2015 07:44:05 AM  83 ACTIVE      com.example.xsp.plugin_1.0.0.201511121147</pre>
+
+<p>The "State" column's values are states from the <a href="http://eclipsesource.com/blogs/2013/01/23/how-to-track-lifecycle-changes-of-osgi-bundles/">OSGi lifecycle</a>, and it's worthwhile to at least read the list on that page. The gist of it is that "INSTALLED" is bad (though one step better than not being listed at all), while "RESOLVED" means "working but not yet activated", "&lt;&lt;LAZY&gt;&gt; means it is waiting to be used (like an XSP library), and "ACTIVE" means all is well (probably). This can be a very useful tool for seeing whether or not a plugin is properly on the server at all, and then whether there is an issue.</p>
+
+<p>The <code>diag</code> command is the next level to drill down into when you want to get information about a misbehaving plugin. If you pass the full name of a plugin (not just the prefix), it will tell you if there are any missing dependencies. Running it on the example plugin, you should get something like this:</p>
+
+<pre class="brush: plain">[1140:00D0-0D3C] 12/01/2015 08:18:41 AM  Remote console command issued by Jesse Gallagher/IKSG: tell http osgi diag com.example.xsp.plugin
+[0FA8:0002-0C54] 12/01/2015 08:18:41 AM  initial@osginsf:osgi-dev.nsf/D3A3F506C30EFAB585257EFB005C40D1/com.example.xsp.plugin_1.0.0.201511121147.jar [83]
+[0FA8:0002-0C54] 12/01/2015 08:18:41 AM    No unresolved constraints.</pre>
+
+<p>If, however, the plugin has a dependency that is unfulfilled (like this arbitrary one I added for this purpose), you'll get a different message:</p>
+
+<pre class="brush: plain">[1140:00D0-140C] 12/01/2015 08:26:36 AM  Remote console command issued by Jesse Gallagher/IKSG: tell http osgi diag com.example.xsp.plugin
+[0D50:0002-112C] 12/01/2015 08:26:36 AM  initial@osginsf:osgi-dev.nsf/EE0B673EB07C7AC985257F0E0049B171/com.example.xsp.plugin_1.0.0.201512010823.jar [12]
+[0D50:0002-112C] 12/01/2015 08:26:36 AM    Direct constraints which are unresolved:
+[0D50:0002-112C] 12/01/2015 08:26:36 AM      Missing required bundle org.eclipse.egit.mylyn.ui_4.0.3.</pre>
+
+<p>A slight variant of that situation is when there is an optional bundle that is missing, and this is usually fine. For example, it's common to see XPages plugins that have dependencies on "com.ibm.notes.java.api", which is the nicely-packaged version of the <code>lotus.domino</code> classes, but which is not actually on the server (since it uses Notes.jar directly). In that situation, the message is similar, but not a problem:</p>
+
+<pre class="brush: plain">[1140:00D0-0B70] 12/01/2015 08:29:57 AM  Remote console command issued by Jesse Gallagher/IKSG: tell http osgi diag com.example.xsp.plugin
+[0E18:0002-15A4] 12/01/2015 08:29:57 AM  initial@osginsf:osgi-dev.nsf/FB1CC2377927985185257F0E0049F6E8/com.example.xsp.plugin_1.0.0.201512010827.jar [12]
+[0E18:0002-15A4] 12/01/2015 08:29:57 AM    Direct constraints which are unresolved:
+[0E18:0002-15A4] 12/01/2015 08:29:57 AM      Missing optionally required bundle com.ibm.notes.java.api_9.0.1.</pre>
+
+<p>The final command is much more verbose and usually the least useful: <code>bundle</code>. What this does is to spit out a feed of pertinent information about the plugin. The first section of it looks like this:</p>
+
+<pre class="brush: plain">[1140:00D0-0AF0] 12/01/2015 08:32:10 AM  Remote console command issued by Jesse Gallagher/IKSG: tell http osgi bundle com.example.xsp.plugin
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM  initial@osginsf:osgi-dev.nsf/FB1CC2377927985185257F0E0049F6E8/com.example.xsp.plugin_1.0.0.201512010827.jar [12]
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM    Id=12, Status=&lt;&lt;LAZY&gt;&gt;    Data Root=C:\Program Files\IBM\Domino\data\domino\workspace\.config\org.eclipse.osgi\bundles\12\data
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM    No registered services.
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM    No services in use.
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM    Exported packages
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM      com.example.xsp.beans; version=&quot;0.0.0&quot;[exported]
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM      org.apache.commons.lang3; version=&quot;0.0.0&quot;[exported]
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM      org.apache.commons.lang3.builder; version=&quot;0.0.0&quot;[exported]
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM      org.apache.commons.lang3.concurrent; version=&quot;0.0.0&quot;[exported]
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM      org.apache.commons.lang3.event; version=&quot;0.0.0&quot;[exported]
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM      org.apache.commons.lang3.exception; version=&quot;0.0.0&quot;[exported]
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM      org.apache.commons.lang3.math; version=&quot;0.0.0&quot;[exported]
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM      org.apache.commons.lang3.mutable; version=&quot;0.0.0&quot;[exported]
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM      org.apache.commons.lang3.reflect; version=&quot;0.0.0&quot;[exported]
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM      org.apache.commons.lang3.text; version=&quot;0.0.0&quot;[exported]
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM      org.apache.commons.lang3.text.translate; version=&quot;0.0.0&quot;[exported]
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM      org.apache.commons.lang3.time; version=&quot;0.0.0&quot;[exported]
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM      org.apache.commons.lang3.tuple; version=&quot;0.0.0&quot;[exported]
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM    Imported packages
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM      org.osgi.framework; version=&quot;1.4.0&quot;&lt;System Bundle [0]&gt;
+[0E18:0002-15A4] 12/01/2015 08:32:11 AM      com.ibm.designer.runtime; version=&quot;0.0.0&quot;&lt;update@../../shared/eclipse/plugins/com.ibm.xsp.core_9.0.1.20150605-1000/ [256]&gt;</pre>
+
+<p>The "Exported packages" part is usually the most useful: it lets you ensure that the packages you think are being exported are indeed being exported. This won't tell you for sure that all of the classes <em>in</em> those packages are present and working, but it's a start.</p>
+
+<p>The "Imported packages" section, which can run for hundreds of lines, is very verbose, but is potentially useful if you want to track down why code in your plugin that interacts with the outside is misbehaving. Perhaps it hasn't found the right dependent package at runtime, or perhaps the version of the other plugin it's using is not what you expect.</p>
+
+<p>One word of warning about the <code>bundle</code> command: it can very easily display more information than Administrator's remote console will show you, so it's useful to look at the server console directly or the logs for everything. Fortunately, the last couple of lines relate to permission setup, which is not usually useful for this need.</p>
+
+<hr />
+
+<p>These commands so far have applied to the Domino server, but they also apply to Notes/Designer. To see the OSGi console, though, you need to <a href="http://www-01.ibm.com/support/docview.wss?uid=swg21304955">launch Notes specially</a>, with "-RPARAMS -console" in the command line. I keep a second shortcut on my Start menu around for this purpose. When you launch it, there will be quite a bit of noise in there, since Eclipse is a very chatty thing, but it can be invaluable in a pinch. When using this console, since it's the OSGi console directly and not routed through a server task, you can drop the <code>tell http osgi</code> prefix to the commands and just do things like <code>ss com.example</code> directly.</p>
+
+<p>The client also has useful diagnostic logs, though there's no handy XPages application to go along with it (unless it happens to run in the local web preview, I guess). Instead, if you go to Help &rarr; Support in Designer, you have a couple options to view log and trace information. If you're working on a plugin and don't see it in the Xsp Properties page list, this is the place to check.</p>
+
+<hr />
+
+<p>In the next couple of posts, we'll add a little more code to the plugin, diving into using JAX-RS to serve web services, before marching towards Maven-ization.</p>
 
 
-## Expanding the Plugin: JAX-RS
+## That Java Thing, Part 12: Expanding the Plugin - JAX-RS
 
-- Look at Toby's series
-- Single service, with its web.xml info
-- This secretly serves as an introduction to JEE development
+<p>A couple of months back, <a href="https://tobysamples.wordpress.com/2015/04/28/jax-rs-or-the-way-to-do-rest-in-domino-part-1/">Toby Samples wrote a series on using Wink in Domino</a>. I'm not going to cover all of that ground here, but it's still worth dipping into the topic a bink, as writing REST services in an OSGi plugin is a great way to not only add capabilities to your XPages apps, but to also start making your data (and programming skills) more accessible from other platforms.</p>
+
+<p>There are two main terms to know here: "JAX-RS" and "Wink".</p>
+
+<p>JAX-RS stands for "<a href="https://en.wikipedia.org/wiki/Java_API_for_RESTful_Web_Services">Java API for RESTful Web Services</a>. If you're observant, you may notice that there's no "X" in that phrase. This is because the "JAX" part is sort of a legacy hanger-on from the common "JAX" prefix used in <a href="https://en.wikipedia.org/wiki/Java_API_for_XML_Web_Services">JAX-WS</a> and the <a href="https://en.wikipedia.org/wiki/Java_XML">other Java XML APIs</a>... even though JAX-RS doesn't necessarily involve any XML. In any event, JAX-RS is a specification for a way to write RESTful web services in Java with (mostly) inline configuration using annotations.</p>
+
+<p><a href="https://en.wikipedia.org/wiki/Apache_Wink">Apache Wink</a> is a specific implementation of this standard. For the most part, with these Java standards, the actual implementation shouldn't matter too much, but there are always edge cases. In any event, Wink has historically been the preferred method of doing this on Domino by virtue of the fact that the ExtLib's DAS is built on it and so it ships with Domino, along with some IBM support code.</p>
+
+<p>Setting up JAX-RS services is pretty similar to the addition of the XSP Library and theme provider: we'll need to create the Java classes and add some configuration to the <code>plugin.xml</code>. In this case, we'll do it in reverse, starting with the configuration first before diving into the servlet class.</p>
+
+<p>There are actually two ways to proceed here. In the past, I've <a href="https://github.com/jesse-gallagher/XPages-Scaffolding/blob/748443fb92cf4d98da279bf7dbc4539d8c9bdde0/frostillicus.framework/frostillicus.framework.plugin/plugin.xml#L29">added servlets directly to the <code>plugin.xml</code> file</a>. This works fine, but Toby's series took a different and more-interesting route: instead of having the plugin provide a servlet alone, it provides a web application which in turn contains a servlet. Doing it this way brings the configuration more in line with what you'd see in a non-OSGi Java web application.</p>
+
+<p>To start with, we'll need to add dependencies on four more plugins. Open the <code>META-INF/MANIFEST.MF</code> file, go to the "Dependencies" tab, and add "org.apache.wink", "com.ibm.domino.osgi.core", "org.eclipse.equinox.http.registry", and "com.ibm.wink":</p>
+
+<p><img src="notes/java-thing/jax-rs-1.png" width="457" height="211" /></p>
+
+<p>The <code>plugin.xml</code> addition is pretty similar to the services we added before, but with some different tags. We're going to add another extension point to the list, along with a couple lines of configuration. With a minor cleanup to the previous lines, the result should look like this:</p>
+
+<pre class="brush: xml">&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;
+&lt;?eclipse version=&quot;3.4&quot;?&gt;
+&lt;plugin&gt;
+	&lt;extension point=&quot;com.ibm.commons.Extension&quot;&gt;
+		&lt;service class=&quot;com.example.xsp.ExampleLibrary&quot; type=&quot;com.ibm.xsp.Library&quot;/&gt;
+	&lt;/extension&gt;
+	&lt;extension point=&quot;com.ibm.commons.Extension&quot;&gt;
+		&lt;service class=&quot;com.example.xsp.theme.ExampleStyleKitFactory&quot; type=&quot;com.ibm.xsp.stylekit.StyleKitFactory&quot;/&gt;
+	&lt;/extension&gt;
+	&lt;extension point=&quot;org.eclipse.equinox.http.registry.servlets&quot;&gt;
+		&lt;servlet alias=&quot;/examplerest&quot; class=&quot;com.example.xsp.servlet.ExampleServlet&quot;&gt;
+			&lt;init-param name=&quot;applicationConfigLocation&quot; value=&quot;/WEB-INF/exampleapplication&quot;/&gt;
+			&lt;init-param name=&quot;propertiesLocation&quot; value=&quot;/WEB-INF/exampleservlet.properties&quot;/&gt;
+			&lt;init-param name=&quot;DisableHttpMethodCheck&quot; value=&quot;true&quot;/&gt;
+		&lt;/servlet&gt;
+	&lt;/extension&gt;
+&lt;/plugin&gt;</pre>
+
+<p>The code inside of the extension point is sort of a compressed version of the kind of <a href="https://docs.oracle.com/cd/E13222_01/wls/docs92/webapp/configureservlet.html">servlet configuration you see in JEE's <code>web.xml</code> file</a>.</p>
+
+<p>This is actually an area where Toby's series and these instructions diverge. In <a href="https://tobysamples.wordpress.com/2015/06/23/jax-rs-or-the-way-to-do-rest-in-domino-part-2/">his series</a>, he used a different extension point - <code>com.ibm.pvc.webcontainer.application</code> - to provide his servlet as part of a full web application. That is a very interesting route as well, and opens the door to <a href="http://www.intec.co.uk/from-xpages-to-web-app-part-seven-osgi-application-development-introduction/">broader Java application development</a>. Either one will get the job done, but the "just the servlet" route saves a bit of cognitive overhead for now.</p>
+
+<p>Now, to create the files mentioned in the configuration. In the <code>src/main/resources</code> folder, create a folder named <code>WEB-INF</code> and add the <code>exampleapplication</code> and <code>exampleservlet.properties</code> files, both plain text:</p>
+
+<p><img src="notes/java-thing/jax-rs-2.png" width="384" height="327" /></p>
+
+<p>The <code>exampleservlet.properties</code> file can be left blank for now. It's there to provide Wink-specific initialization properties that are useful as you get further into it, but are not needed now.</p>
+
+<p>The <code>exampleapplication</code> file lists the classes that will provide the individual REST resources, one per line. For now, we'll just have one:</p>
+
+<pre class="brush: plain">com.example.xsp.servlet.HelloWorldResource</pre>
+
+<p>With the configuration set up, it's time to create two Java classes. First, create a new class named "ExampleServlet" in the "com.example.xsp.servlet" package and have it extend "com.ibm.domino.services.AbstractRestServlet":</p>
+
+<p><img src="notes/java-thing/jax-rs-3.png" width="535" height="636" /></p>
+
+<p>This class doesn't actually need to do anything other than exist for our purposes, but it can be a useful point for hooking in behavior that occurs for each servlet request. The actual code will go in the "HelloWorldResource" class mentioned in the application file. So create that class in the "com.example.xsp.servlet" package. Unlike the previous class, this one doesn't need to extend anything:</p>
+
+<p><img src="notes/java-thing/jax-rs-4.png" width="533" height="637" /></p>
+
+<p>This one contains the core of our business logic (such as it is):</p>
+
+<pre class="brush: java">package com.example.xsp.servlet;
+
+import javax.ws.rs.GET;
+import javax.ws.rs.Path;
+import javax.ws.rs.PathParam;
+import javax.ws.rs.Produces;
+import javax.ws.rs.QueryParam;
+import javax.ws.rs.core.Context;
+import javax.ws.rs.core.MediaType;
+import javax.ws.rs.core.Response;
+import javax.ws.rs.core.UriInfo;
+
+import lotus.domino.NotesException;
+import lotus.domino.Session;
+import lotus.domino.Database;
+
+import com.ibm.commons.util.StringUtil;
+import com.ibm.commons.util.io.json.JsonJavaObject;
+import com.ibm.domino.osgi.core.context.ContextInfo;
+
+@Path(&quot;/helloworld/{id}&quot;)
+public class HelloWorldResource {
+	
+	@GET
+	@Produces(MediaType.APPLICATION_JSON)
+    public Response get(
+    		@Context UriInfo context, @PathParam(&quot;id&quot;) String id, @QueryParam(&quot;echo&quot;) String echo
+    		) throws NotesException {
+    	JsonJavaObject json = new JsonJavaObject();
+    	
+    	json.put(&quot;payload&quot;, &quot;Hello world&quot;);
+    	Session session = ContextInfo.getUserSession();
+    	if (session != null) {
+    		json.put(&quot;userName&quot;, session.getEffectiveUserName());
+    	}
+    	Database database = ContextInfo.getUserDatabase();
+    	if(database != null) {
+    		json.put(&quot;databaseFilePath&quot;, database.getFilePath());
+    	}
+    	if(StringUtil.isNotEmpty(echo)) {
+    		json.put(&quot;echo&quot;, echo);
+    	}
+    	if(StringUtil.isNotEmpty(id)) {
+    		json.put(&quot;id&quot;, id);
+    	}
+    	
+    	return Response.ok(json.toString()).build();
+    }
+}</pre>
+
+<p>There are quite a few things going on here! Let's start with the JAX-RS annotations. JAX-RS, like other "new-era" Java APIs, using annotations heavily in order to put configuration inline and cut down on the number and size of the previous giant blobs of XML. They look a bit unusual if you haven't encountered Java annotations before, but their intent here is hopefully clear.</p>
+
+<p>At the top, the <code>@Path(&quot;/helloworld/{id}&quot;)</code> annotation indicates that this class is hooked into "/helloworld" within our servlet, and moreover also expects a path parameter that it will refer to as "id". Then, the <code>@GET</code> annotation indicates that our <code>get</code> method will respond to that HTTP method (the name of the method is arbitrary - it could be "foobar" and still work). The <code>@Produces(MediaType.APPLICATION_JSON)</code> annotation further indicates that the method will supply JSON. There are other ways to accomplish this if the method may return different content types, but we know it's always JSON here.</p>
+
+<p>Inside the method signature, there's a bit more magic going on. We're never going to call this method in any code ourselves, but instead Wink is going to inspect it and its parameter list in order to provide what it requests. By annotating the first parameter with <code>@Context</code>, we're telling Wink that we want to have that populated with the context information for the servlet - this is similar to <code>ExternalContext</code> from XSP development. This object isn't actually used in the example (and could be removed), but I've found that it's handy to have it consistently there. The other two parameters use <code>@PathParam(&quot;id&quot;)</code> and <code>@QueryParam(&quot;echo&quot;)</code> to extract the "id" parameter we specified earlier as well as look for "echo=..." in the query string.</p>
+
+<p>The method itself uses <a href="https://frostillic.us/blog/posts/EF0B875453B3CFC285257D570072F78F">IBM's JSON library</a> to produce a simple JSON object containing the information we passed in, as well as some Domino-specific stuff, using the class <code>ContextInfo</code>. This class is sort of like the equivalent of <code>ExtLibUtil</code> for Equinox servlets, at least when it comes to getting access to the current session and database. <code>ExtLibUtil</code> itself, though available, doesn't function properly in a servlet, and so we use this instead. The current session is straightforward enough and works like you'd expect, but the current database is interesting. When you register a servlet via this method, it becomes available not only via "yourserver.com/examplerest", but also within each NSF, like "yourserver.com/foo.nsf/examplerest". By default, that will just provide the same results, but, if your code uses <code>ContextInfo.getCurrentDatabase()</code>, you can get the database the URL is requesting. This is how DAS does its thing, and it allows you to write a servlet that can operate in a contextually-appropriate way in each database.</p>
+
+<p>So phew! Now that this is all written, you can build your update site and deploy it to the server. After restarting HTTP, you should be able to go to a URL like "http://yourserver.com/foo.nsf/examplerest/helloworld/someid?echo=hey", and see a result like this:</p>
+
+<pre class="brush: plain">{
+	"echo": "Hey",
+	"userName": "CN=Jesse Gallagher/O=IKSG",
+	"id": "someid",
+	"databaseFilePath": "foo.nsf",
+	"payload": "Hello world"
+}</pre>
+
+<p>To finish, it's time to commit the changes.</p>
+
+<p><img src="notes/java-thing/jax-rs-5.png" width="637" height="641" /></p>
+
+<p>Next up, it will be time to start taking the plunge into Maven. Don't worry; it'll be fun!</p>
 
 ## Introduction to Maven
 
